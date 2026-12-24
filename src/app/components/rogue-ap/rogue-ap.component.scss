@@ -1,0 +1,366 @@
+$panelBg: #313539;
+$panelBorder: #212529;
+$textMuted: #9aa0a6;
+
+:host {
+    display: block;
+    color: #ddd;
+}
+
+.rogue-ap {
+    padding: 5px 0 20px 0;
+}
+
+.rogue-header {
+    margin-bottom: 12px;
+    h4 {
+        font-size: 1.1rem;
+        margin: 0;
+    }
+}
+
+.rogue-alert {
+    font-size: .85rem;
+    padding: .5rem .75rem;
+    margin-bottom: 10px;
+    .close {
+        color: #fff;
+        font-size: 1.1rem;
+        padding: 0 .25rem;
+        opacity: .7;
+    }
+}
+
+.rogue-presets {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 8px;
+    margin-bottom: 14px;
+}
+
+.preset-card {
+    text-align: left;
+    background-color: $panelBg;
+    border: 1px solid $panelBorder;
+    color: #ddd;
+    padding: 8px 10px;
+    border-radius: 3px;
+    cursor: pointer;
+    line-height: 1.25;
+    transition: background-color .15s, border-color .15s;
+
+    strong {
+        display: block;
+        font-size: .82rem;
+        color: #fff;
+        margin-bottom: 3px;
+    }
+
+    small {
+        display: block;
+        font-size: .72rem;
+        color: $textMuted;
+    }
+
+    &:hover:not(:disabled) {
+        background-color: #3c4247;
+        border-color: #6c757d;
+    }
+
+    &:disabled {
+        opacity: .45;
+        cursor: default;
+    }
+}
+
+.rogue-section {
+    background-color: $panelBg;
+    border: 1px solid $panelBorder;
+    border-radius: 3px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+
+    h5 {
+        font-size: .9rem;
+        color: #fff;
+        margin-bottom: 8px;
+        i {
+            color: #95D855;
+            margin-right: 4px;
+        }
+    }
+
+    label {
+        font-size: .78rem;
+        color: #cfd3d8;
+        margin-bottom: 3px;
+    }
+
+    .form-text {
+        font-size: .7rem;
+        color: $textMuted;
+    }
+
+    .param-input {
+        background-color: #333;
+        border: 1px solid #353535;
+        color: #ccc;
+        font-size: .8rem;
+    }
+}
+
+.rogue-checks {
+    .form-check {
+        margin-right: 12px;
+        margin-bottom: 2px;
+    }
+    .form-check-label {
+        font-size: .78rem;
+        color: #cfd3d8;
+        cursor: pointer;
+    }
+}
+
+.rogue-preflight {
+    background-color: $panelBg;
+    border: 1px solid $panelBorder;
+    border-radius: 3px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+
+    h5 {
+        font-size: .9rem;
+        color: #fff;
+        margin-bottom: 8px;
+        i {
+            color: #17a2b8;
+            margin-right: 4px;
+        }
+    }
+
+    .form-check-label {
+        font-size: .78rem;
+        color: #cfd3d8;
+        cursor: pointer;
+    }
+
+    .preflight-row {
+        font-size: .78rem;
+        padding: 2px 0;
+        display: flex;
+        align-items: baseline;
+        flex-wrap: wrap;
+        i {
+            width: 16px;
+            margin-right: 3px;
+        }
+        .preflight-label {
+            color: #fff;
+            margin-right: 5px;
+        }
+        .preflight-detail {
+            color: $textMuted;
+        }
+    }
+
+    .preflight-ok i {
+        color: #28a745;
+    }
+    .preflight-warn i {
+        color: #ffc107;
+    }
+    .preflight-error i {
+        color: #dc3545;
+    }
+}
+
+.rogue-validation {
+    font-size: .78rem;
+    padding: .5rem .75rem;
+    ul {
+        margin-top: 4px;
+    }
+}
+
+.rogue-preview {
+    background-color: #212529;
+    border: 1px solid $panelBorder;
+    padding: 8px 10px;
+    margin-bottom: 10px;
+    pre {
+        margin: 0;
+        color: #95D855;
+        font-size: .75rem;
+        white-space: pre-wrap;
+        word-break: break-all;
+        max-height: 220px;
+        overflow-y: auto;
+    }
+}
+
+.rogue-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.rogue-last-findings {
+    margin-top: 10px;
+}
+
+.rogue-status-card {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    background-color: #1f2428;
+    border: 1px solid #28a745;
+    border-radius: 3px;
+    padding: 10px 12px;
+    margin-bottom: 6px;
+
+    .rogue-status-main {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .rogue-ssid {
+        font-size: 1rem;
+        color: #fff;
+    }
+
+    .rogue-status-actions {
+        display: flex;
+        gap: 6px;
+    }
+}
+
+.rogue-status-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    font-size: .75rem;
+    color: $textMuted;
+    background-color: $panelBg;
+    border: 1px solid $panelBorder;
+    border-radius: 3px;
+    padding: 6px 12px;
+    margin-bottom: 10px;
+
+    strong {
+        color: #cfd3d8;
+        font-weight: 600;
+    }
+}
+
+.rogue-tabs {
+    border-bottom: 1px solid $panelBorder;
+    margin-bottom: 10px;
+
+    .nav-link {
+        color: #aaa;
+        font-size: .8rem;
+        border: 0;
+        background: transparent;
+        padding: 6px 10px;
+        cursor: pointer;
+
+        &:hover {
+            color: #fff;
+        }
+
+        &.active {
+            color: #fff;
+            background-color: $panelBg;
+            border: 1px solid $panelBorder;
+            border-bottom-color: transparent;
+        }
+
+        .badge {
+            margin-left: 4px;
+        }
+    }
+}
+
+.rogue-tab-content {
+    min-height: 220px;
+}
+
+.rogue-table {
+    font-size: .78rem;
+    margin-bottom: 8px;
+    th {
+        color: #bbb;
+        font-weight: 600;
+        font-size: .72rem;
+        text-transform: uppercase;
+        border-top: 0;
+        vertical-align: middle;
+    }
+    td {
+        vertical-align: middle;
+    }
+}
+
+.rogue-copy {
+    color: #95D855 !important;
+    font-weight: 600;
+    text-decoration: none !important;
+    padding: 0;
+    font-size: .78rem;
+}
+
+.rogue-secret-btn {
+    color: #95D855 !important;
+    padding: 0 3px;
+    font-size: .75rem;
+    vertical-align: middle;
+    text-decoration: none !important;
+}
+
+.rogue-finding-card {
+    background-color: $panelBg;
+    border: 1px solid $panelBorder;
+    border-radius: 3px;
+    padding: 8px 10px;
+    margin-bottom: 10px;
+
+    h5 {
+        font-size: .85rem;
+        color: #fff;
+        margin-bottom: 6px;
+        i {
+            color: #95D855;
+            margin-right: 4px;
+        }
+    }
+}
+
+.rogue-empty-findings {
+    color: $textMuted;
+    text-align: center;
+    padding: 25px 10px;
+    background-color: $panelBg;
+    border: 1px dashed $panelBorder;
+    border-radius: 3px;
+    i {
+        margin-right: 5px;
+    }
+}
+
+.rogue-running-config-note {
+    background-color: #2b3035;
+    border-left: 3px solid #17a2b8;
+    padding: 6px 10px;
+    font-size: .78rem;
+    color: #cfd3d8;
+    margin-bottom: 10px;
+    i {
+        color: #17a2b8;
+        margin-right: 4px;
+    }
+}

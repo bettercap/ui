@@ -30,6 +30,7 @@ export class MainHeaderComponent implements OnInit, OnDestroy {
         gps: 0,
         can: 0,
         caplets: 0,
+        rogue: 0,
         running: 0
     };
 
@@ -88,6 +89,9 @@ export class MainHeaderComponent implements OnInit, OnDestroy {
         this.sessionError = null;
         this.counters.hosts = session.lan['hosts'].length || 0;
         this.counters.aps = session.wifi['aps'].length || 0;
+        let wifiMod = session.modules.find(m => m.name == 'wifi');
+        let rogue = wifiMod && wifiMod.state && wifiMod.state.rogue ? wifiMod.state.rogue : null;
+        this.counters.rogue = rogue && rogue.running && rogue.clients ? rogue.clients.length : 0;
         this.counters.ble = session.ble['devices'].length || 0;
         this.counters.hid = session.hid['devices'].length || 0;
         this.counters.can = session.can['devices'].length || 0;

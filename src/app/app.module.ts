@@ -18,6 +18,7 @@ import { EventsTableComponent } from './components/events-table/events-table.com
 import { EventComponent } from './components/event/event.component';
 import { LanTableComponent } from './components/lan-table/lan-table.component';
 import { WifiTableComponent } from './components/wifi-table/wifi-table.component';
+import { RogueApComponent } from './components/rogue-ap/rogue-ap.component';
 import { BleTableComponent } from './components/ble-table/ble-table.component';
 import { HidTableComponent } from './components/hid-table/hid-table.component';
 import { CanTableComponent } from './components/can-table/can-table.component';
@@ -56,6 +57,7 @@ export function hljsLanguages() {
         CanTableComponent,
         PositionComponent,
         WifiTableComponent,
+        RogueApComponent,
         AdvancedComponent,
         CapletsComponent,
 

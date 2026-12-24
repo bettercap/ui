@@ -1,1 +1,17 @@
+.wifi-view-tabs {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 10px;
 
+    .btn {
+        font-size: .8rem;
+        padding: .2rem .55rem;
+        border-radius: 3px;
+    }
+
+    .badge {
+        font-size: .65rem;
+        margin-left: 3px;
+    }
+}

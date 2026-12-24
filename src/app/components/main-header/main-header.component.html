@@ -28,6 +28,8 @@
             <span *ngIf="counters.aps > 0" class="badge badge-pill badge-danger">{{ counters.aps }}</span>
           </i>
           <span class="nav-text">WiFi</span>
+          <span *ngIf="counters.rogue > 0" class="badge badge-pill badge-warning" style="margin-left:4px"
+            ngbTooltip="Rogue AP active clients">{{ counters.rogue }}</span>
         </a>
       </li>
 

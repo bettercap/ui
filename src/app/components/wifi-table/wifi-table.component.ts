@@ -24,6 +24,10 @@ export class WifiTableComponent implements OnInit, OnDestroy {
     sortSub: any;
     currAP: Ap = null;
     hopping: boolean = true;
+    view: string = 'recon';
+    rogue: any = null;
+    rogueClients: number = 0;
+    lastRogueRunning: boolean = false;
 
     constructor(private api: ApiService, private sortService: SortService, public omnibar: OmniBarService, public clipboard: ClipboardService) {
         this.sort = { field: 'rssi', direction: 'asc', type: '' };
@@ -127,6 +131,23 @@ export class WifiTableComponent implements OnInit, OnDestroy {
         this.wifi = this.api.module('wifi');
         if (this.wifi && this.wifi.state && this.wifi.state.channels) {
             this.hopping = this.wifi.state.channels.length > 1;
+        }
+
+        if (this.wifi && this.wifi.state && this.wifi.state.rogue) {
+            this.rogue = this.wifi.state.rogue;
+            let running = !!this.rogue.running;
+            // Show the Rogue AP view automatically when the rogue AP starts
+            // (from this UI or from the bettercap prompt), but let the user
+            // switch back to recon while it keeps running.
+            if (running && !this.lastRogueRunning) {
+                this.view = 'rogue';
+            }
+            this.lastRogueRunning = running;
+            this.rogueClients = this.rogue.clients ? this.rogue.clients.length : 0;
+        }
+
+        if (!session) {
+            return;
         }
 
         if ($('.menu-dropdown').is(':visible'))

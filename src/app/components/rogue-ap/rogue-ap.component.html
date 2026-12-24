@@ -1,0 +1,849 @@
+<div class="rogue-ap">
+
+  <div *ngIf="error" class="alert alert-danger alert-dismissible fade show rogue-alert" role="alert">
+    <i class="fas fa-exclamation-triangle"></i> {{ error }}
+    <button type="button" class="close" (click)="error = ''" aria-label="Close">
+      <span aria-hidden="true">&times;</span>
+    </button>
+  </div>
+
+  <div *ngIf="status" class="alert alert-success alert-dismissible fade show rogue-alert" role="alert">
+    <i class="fas fa-check-circle"></i> {{ status }}
+    <button type="button" class="close" (click)="status = ''" aria-label="Close">
+      <span aria-hidden="true">&times;</span>
+    </button>
+  </div>
+
+  <!-- SETUP VIEW -->
+  <ng-container *ngIf="!snapshot.running">
+    <div class="rogue-header">
+      <div>
+        <h4 class="mb-1"><i class="fas fa-broadcast-tower"></i> Rogue AP</h4>
+        <small class="text-muted">Configure, preflight and start a KARMA/MANA rogue access point.</small>
+      </div>
+    </div>
+
+    <ng-container *ngTemplateOutlet="configBlock"></ng-container>
+
+    <div *ngIf="hasFindings()" class="rogue-last-findings">
+      <button type="button" class="btn btn-sm btn-outline-info" (click)="showLastFindings = !showLastFindings">
+        <i class="fas" [ngClass]="showLastFindings ? 'fa-angle-down' : 'fa-angle-right'"></i>
+        Last session findings ({{ findingsTotal() }})
+      </button>
+      <div *ngIf="showLastFindings" class="mt-2">
+        <ng-container *ngTemplateOutlet="findingsBlock"></ng-container>
+      </div>
+    </div>
+  </ng-container>
+
+  <!-- RUNNING VIEW -->
+  <ng-container *ngIf="snapshot.running">
+    <div class="rogue-status-card">
+      <div class="rogue-status-main">
+        <span class="badge badge-success">RUNNING</span>
+        <strong class="rogue-ssid">{{ snapshot.ssid || '(no base SSID)' }}</strong>
+        <span class="mono text-muted">{{ snapshot.bssid }}</span>
+        <span class="badge badge-secondary">ch {{ snapshot.channel }}</span>
+        <span class="badge badge-info">{{ snapshot.encryption }}</span>
+        <span class="text-muted small" *ngIf="snapshot.started_at">started {{ timeLabel(snapshot.started_at) }}</span>
+      </div>
+      <div class="rogue-status-actions">
+        <button type="button" class="btn btn-sm btn-outline-light" (click)="liveTab == 'config' ? closeConfig() : openConfig()">
+          <i class="fas" [ngClass]="liveTab == 'config' ? 'fa-times' : 'fa-cog'"></i>
+          {{ liveTab == 'config' ? 'Close' : 'Configure' }}
+        </button>
+        <button type="button" class="btn btn-sm btn-danger" [disabled]="stopping" (click)="stop()">
+          <i class="fas" [ngClass]="stopping ? 'fa-spinner fa-spin' : 'fa-stop'"></i>
+          {{ stopping ? 'Stopping...' : 'Stop Rogue AP' }}
+        </button>
+      </div>
+    </div>
+
+    <div class="rogue-status-meta">
+      <span *ngIf="snapshot.interface"><strong>iface:</strong> {{ snapshot.interface }}</span>
+      <span><strong>karma:</strong> {{ snapshot.karma ? 'on' : 'off' }}</span>
+      <span><strong>loud:</strong> {{ snapshot.loud ? 'on' : 'off' }}</span>
+      <span><strong>hidden:</strong> {{ snapshot.hidden ? 'on' : 'off' }}</span>
+      <span><strong>dhcp:</strong> {{ snapshot.dhcp ? 'on' : 'off' }}</span>
+      <span *ngIf="snapshot.subnet"><strong>subnet:</strong> {{ snapshot.subnet }}</span>
+      <span><strong>NAT:</strong> {{ snapshot.nat ? 'on' : 'off' }}</span>
+      <span *ngIf="snapshot.upstream"><strong>upstream:</strong> {{ snapshot.upstream }}</span>
+      <span *ngIf="snapshot.captive_portal"><strong>portal:</strong> {{ snapshot.captive_portal }}</span>
+    </div>
+
+    <ul class="nav nav-tabs rogue-tabs">
+      <li class="nav-item">
+        <a href="javascript:void(0)" class="nav-link" [class.active]="liveTab == 'clients'" (click)="liveTab = 'clients'">
+          <i class="fas fa-users"></i> Clients
+          <span class="badge badge-pill badge-danger">{{ snapshot.clients.length }}</span>
+        </a>
+      </li>
+      <li class="nav-item">
+        <a href="javascript:void(0)" class="nav-link" [class.active]="liveTab == 'findings'" (click)="liveTab = 'findings'">
+          <i class="fas fa-key"></i> Findings
+          <span class="badge badge-pill badge-warning">{{ findingsTotal() }}</span>
+        </a>
+      </li>
+      <li class="nav-item">
+        <a href="javascript:void(0)" class="nav-link" [class.active]="liveTab == 'ssids'" (click)="liveTab = 'ssids'">
+          <i class="fas fa-wifi"></i> SSIDs
+          <span class="badge badge-pill badge-secondary">{{ snapshot.ssids.length }}</span>
+        </a>
+      </li>
+      <li class="nav-item">
+        <a href="javascript:void(0)" class="nav-link" [class.active]="liveTab == 'events'" (click)="liveTab = 'events'">
+          <i class="fas fa-stream"></i> Events
+          <span class="badge badge-pill badge-secondary">{{ rogueEvents.length }}</span>
+        </a>
+      </li>
+      <li class="nav-item">
+        <a href="javascript:void(0)" class="nav-link" [class.active]="liveTab == 'config'" (click)="openConfig()">
+          <i class="fas fa-cog"></i> Configuration
+        </a>
+      </li>
+    </ul>
+
+    <div class="rogue-tab-content">
+
+      <div *ngIf="liveTab == 'clients'">
+        <div class="table-responsive">
+          <table class="table table-sm table-dark rogue-table">
+            <thead>
+              <tr>
+                <th>Client</th>
+                <th>Vendor</th>
+                <th>SSID</th>
+                <th>IP</th>
+                <th>AID</th>
+                <th>Family</th>
+                <th>State</th>
+                <th>RX / TX</th>
+                <th>Last Seen</th>
+                <th width="1%">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngIf="snapshot.clients.length == 0">
+                <td colspan="10" class="text-center text-muted"><i>No clients associated yet.</i></td>
+              </tr>
+              <tr *ngFor="let client of snapshot.clients">
+                <td class="nowrap">
+                  <button type="button" class="btn btn-sm btn-link rogue-copy" (click)="copy(client.mac, 'MAC')" ngbTooltip="Copy MAC">
+                    {{ client.mac | uppercase }}
+                  </button>
+                  <span *ngIf="aliasFor(client.mac)" class="badge badge-secondary">{{ aliasFor(client.mac) }}</span>
+                </td>
+                <td>
+                  <span *ngIf="client.vendor">{{ client.vendor }}</span>
+                  <span *ngIf="!client.vendor" class="text-muted">unknown</span>
+                </td>
+                <td>{{ client.ssid || '-' }}</td>
+                <td class="nowrap">{{ client.ip || '-' }}</td>
+                <td class="nowrap">{{ client.aid }}</td>
+                <td>{{ client.family || '-' }}</td>
+                <td>
+                  <span *ngIf="client.asleep" class="badge badge-warning">sleeping</span>
+                  <span *ngIf="!client.asleep" class="badge badge-success">awake</span>
+                </td>
+                <td class="nowrap">{{ client.rx_bytes | size }} / {{ client.tx_bytes | size }}</td>
+                <td class="nowrap">{{ timeLabel(client.last_seen) }}</td>
+                <td class="nowrap">
+                  <button type="button" class="btn btn-sm btn-outline-warning btn-action" (click)="deauth(client)" ngbTooltip="Deauthenticate client">
+                    <i class="fas fa-bolt"></i> Deauth
+                  </button>
+                  <button type="button" class="btn btn-sm btn-outline-info btn-action" (click)="btm(client)" ngbTooltip="Steer client with 802.11v BTM">
+                    <i class="fas fa-route"></i> BTM
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div *ngIf="liveTab == 'findings'">
+        <ng-container *ngTemplateOutlet="findingsBlock"></ng-container>
+      </div>
+
+      <div *ngIf="liveTab == 'ssids'">
+        <div class="table-responsive">
+          <table class="table table-sm table-dark rogue-table">
+            <thead>
+              <tr>
+                <th>SSID</th>
+                <th>Encryption</th>
+                <th>Source</th>
+                <th>Hot</th>
+                <th>Clients</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngIf="snapshot.ssids.length == 0">
+                <td colspan="5" class="text-center text-muted"><i>No SSIDs advertised yet.</i></td>
+              </tr>
+              <tr *ngFor="let s of snapshot.ssids">
+                <td>
+                  <strong *ngIf="s.ssid">{{ s.ssid }}</strong>
+                  <span *ngIf="!s.ssid" class="text-muted">(empty SSID)</span>
+                </td>
+                <td>{{ s.encryption }}</td>
+                <td><span class="badge badge-secondary">{{ s.source }}</span></td>
+                <td>
+                  <span *ngIf="s.hot" class="badge badge-warning">hot</span>
+                  <span *ngIf="!s.hot" class="text-muted">-</span>
+                </td>
+                <td>{{ s.clients }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div *ngIf="liveTab == 'events'">
+        <div class="table-responsive">
+          <table class="table table-sm table-dark rogue-table">
+            <thead>
+              <tr>
+                <th width="1%">Time</th>
+                <th width="1%">Type</th>
+                <th>Event</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngIf="rogueEvents.length == 0">
+                <td colspan="3" class="text-center text-muted"><i>No rogue AP events yet.</i></td>
+              </tr>
+              <tr *ngFor="let ev of rogueEvents">
+                <td class="nowrap">{{ ev.time | date: 'HH:mm:ss' }}</td>
+                <td class="nowrap"><span class="badge badge-dark">{{ ev.tag }}</span></td>
+                <td><event-data [event]="ev"></event-data></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div *ngIf="liveTab == 'config'">
+        <div class="rogue-running-config-note d-flex justify-content-between align-items-center">
+          <span>
+            <i class="fas fa-info-circle"></i>
+            Changing parameters while running requires restarting the rogue AP. Use <strong>Apply &amp; Restart</strong> below.
+          </span>
+          <button type="button" class="btn btn-sm btn-outline-light" (click)="closeConfig()">
+            <i class="fas fa-times"></i> Back to live view
+          </button>
+        </div>
+        <ng-container *ngTemplateOutlet="configBlock"></ng-container>
+      </div>
+
+    </div>
+  </ng-container>
+
+  <!-- CONFIGURATION TEMPLATE -->
+  <ng-template #configBlock>
+    <div *ngIf="!snapshot.supported" class="alert alert-warning rogue-alert">
+      <i class="fas fa-exclamation-triangle"></i>
+      <strong>wifi.rogue is only supported on Linux.</strong>
+      The configuration is shown for reference, but the rogue AP can not be started on this platform.
+    </div>
+
+    <div class="rogue-presets" *ngIf="!snapshot.running">
+      <button *ngFor="let p of presets" type="button" class="preset-card" (click)="applyPreset(p)"
+        [disabled]="!snapshot.supported || starting">
+        <strong>{{ p.name }}</strong>
+        <small>{{ p.description }}</small>
+      </button>
+    </div>
+
+    <div class="rogue-section">
+      <h5><i class="fas fa-wifi"></i> Radio &amp; Identity</h5>
+      <div class="row">
+        <div class="col-md-4">
+          <label>Wireless interface</label>
+          <input list="rogue-iface-list" class="form-control form-control-sm param-input" name="rogue-interface"
+            [ngModelOptions]="{standalone: true}" [ngModel]="cfg['wifi.interface']"
+            (ngModelChange)="updateField('wifi.interface', $event)" [placeholder]="interfacePlaceholder()">
+          <datalist id="rogue-iface-list">
+            <option *ngFor="let name of ifaceNames" [value]="name"></option>
+          </datalist>
+          <small class="form-text text-muted">Leave empty for the session interface, or use a USB radio selection (usb0 / usb:VID:PID).</small>
+        </div>
+        <div class="col-md-4">
+          <label>Base SSID</label>
+          <input class="form-control form-control-sm param-input" name="rogue-ssid"
+            [ngModelOptions]="{standalone: true}" [ngModel]="cfg['wifi.rogue.ssid']"
+            (ngModelChange)="updateField('wifi.rogue.ssid', $event)" placeholder="FreeWiFi">
+          <small class="form-text text-muted">May be empty: only KARMA/pool/learned SSIDs are then served.</small>
+        </div>
+        <div class="col-md-4">
+          <label>Encryption / security</label>
+          <select class="form-control form-control-sm param-input" name="rogue-encryption"
+            [ngModelOptions]="{standalone: true}" [ngModel]="cfg['wifi.rogue.encryption']"
+            (ngModelChange)="updateField('wifi.rogue.encryption', $event)">
+            <option value="open">open</option>
+            <option value="wpa2">wpa2</option>
+            <option value="wpa3">wpa3 (transition)</option>
+            <option value="wpa3-only">wpa3-only</option>
+            <option value="enterprise">enterprise</option>
+            <option value="owe">owe</option>
+          </select>
+        </div>
+      </div>
+      <div class="row mt-2">
+        <div class="col-md-3">
+          <label>BSSID</label>
+          <input class="form-control form-control-sm param-input" name="rogue-bssid"
+            [ngModelOptions]="{standalone: true}" [ngModel]="cfg['wifi.rogue.bssid']"
+            (ngModelChange)="updateField('wifi.rogue.bssid', $event)" placeholder="auto (interface MAC)">
+        </div>
+        <div class="col-md-3">
+          <label>Channel</label>
+          <input type="number" min="0" max="233" class="form-control form-control-sm param-input" name="rogue-channel"
+            [ngModelOptions]="{standalone: true}" [ngModel]="cfg['wifi.rogue.channel']"
+            (ngModelChange)="updateField('wifi.rogue.channel', $event)">
+          <small class="form-text text-muted">0 = keep current channel.</small>
+        </div>
+        <div class="col-md-3" *ngIf="showPasswordField()">
+          <label>WPA password (optional)</label>
+          <input type="password" class="form-control form-control-sm param-input" name="rogue-password"
+            [ngModelOptions]="{standalone: true}" [ngModel]="cfg['wifi.rogue.password']"
+            (ngModelChange)="updateField('wifi.rogue.password', $event)">
+          <small class="form-text text-muted" *ngIf="encryption() == 'wpa2'">Empty captures half handshakes; set for a working WPA2 AP.</small>
+        </div>
+        <div class="col-md-3" *ngIf="showWpa3Fields()">
+          <label>WPA3 SAE wordlist</label>
+          <input class="form-control form-control-sm param-input" name="rogue-wpa3-wordlist"
+            [ngModelOptions]="{standalone: true}" [ngModel]="cfg['wifi.rogue.wpa3.wordlist']"
+            (ngModelChange)="updateField('wifi.rogue.wpa3.wordlist', $event)" placeholder="/path/to/wordlist.txt">
+        </div>
+      </div>
+      <div class="row mt-2" *ngIf="showWpa3Fields()">
+        <div class="col-md-12">
+          <div class="form-check form-check-inline">
+            <input class="form-check-input" type="checkbox" id="rogue-wpa3-tdi"
+              [checked]="isTrue(cfg['wifi.rogue.wpa3.tdi'])"
+              (change)="setBoolFromEvent('wifi.rogue.wpa3.tdi', $event)">
+            <label class="form-check-label" for="rogue-wpa3-tdi">Transition Disable KDE (wifi.rogue.wpa3.tdi)</label>
+          </div>
+        </div>
+      </div>
+      <div class="row mt-2" *ngIf="showOweField()">
+        <div class="col-md-12">
+          <div class="form-check form-check-inline">
+            <input class="form-check-input" type="checkbox" id="rogue-owe-transition"
+              [checked]="isTrue(cfg['wifi.rogue.owe_transition'])"
+              (change)="setBoolFromEvent('wifi.rogue.owe_transition', $event)">
+            <label class="form-check-label" for="rogue-owe-transition">Advertise OWE companion on open base SSID (wifi.rogue.owe_transition)</label>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="rogue-section" *ngIf="showEnterpriseFields()">
+      <h5><i class="fas fa-building"></i> Enterprise / PEAP</h5>
+      <div class="row">
+        <div class="col-md-4">
+          <label>PEAP certificate (PEM path)</label>
+          <input class="form-control form-control-sm param-input" name="rogue-ent-cert"
+            [ngModelOptions]="{standalone: true}" [ngModel]="cfg['wifi.rogue.enterprise.cert']"
+            (ngModelChange)="updateField('wifi.rogue.enterprise.cert', $event)" placeholder="optional, auto-generated if empty">
+        </div>
+        <div class="col-md-4">
+          <label>PEAP private key (PEM path)</label>
+          <input class="form-control form-control-sm param-input" name="rogue-ent-key"
+            [ngModelOptions]="{standalone: true}" [ngModel]="cfg['wifi.rogue.enterprise.key']"
+            (ngModelChange)="updateField('wifi.rogue.enterprise.key', $event)" placeholder="optional">
+        </div>
+        <div class="col-md-4">
+          <label>Certificate CN</label>
+          <input class="form-control form-control-sm param-input" name="rogue-ent-cn"
+            [ngModelOptions]="{standalone: true}" [ngModel]="cfg['wifi.rogue.enterprise.cn']"
+            (ngModelChange)="updateField('wifi.rogue.enterprise.cn', $event)" placeholder="e.g. radius.example.com">
+        </div>
+      </div>
+      <div class="row mt-2">
+        <div class="col-md-6">
+          <div class="form-check form-check-inline">
+            <input class="form-check-input" type="checkbox" id="rogue-ent-bypass"
+              [checked]="isTrue(cfg['wifi.rogue.enterprise.tlv_bypass'])"
+              (change)="setBoolFromEvent('wifi.rogue.enterprise.tlv_bypass', $event)">
+            <label class="form-check-label" for="rogue-ent-bypass">PEAP TLV bypass, CVE-2023-52160 (wifi.rogue.enterprise.tlv_bypass)</label>
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="form-check form-check-inline">
+            <input class="form-check-input" type="checkbox" id="rogue-passpoint"
+              [checked]="isTrue(cfg['wifi.rogue.passpoint'])"
+              (change)="setBoolFromEvent('wifi.rogue.passpoint', $event)">
+            <label class="form-check-label" for="rogue-passpoint">Advertise Passpoint / Hotspot 2.0 (wifi.rogue.passpoint)</label>
+          </div>
+        </div>
+      </div>
+      <div class="row mt-2" *ngIf="showPasspointFields()">
+        <div class="col-md-3">
+          <label>Roaming consortium OIs (hex)</label>
+          <input class="form-control form-control-sm param-input" name="rogue-pp-ois"
+            [ngModelOptions]="{standalone: true}" [ngModel]="cfg['wifi.rogue.passpoint.ois']"
+            (ngModelChange)="updateField('wifi.rogue.passpoint.ois', $event)">
+        </div>
+        <div class="col-md-3">
+          <label>NAI realms</label>
+          <input class="form-control form-control-sm param-input" name="rogue-pp-realms"
+            [ngModelOptions]="{standalone: true}" [ngModel]="cfg['wifi.rogue.passpoint.realms']"
+            (ngModelChange)="updateField('wifi.rogue.passpoint.realms', $event)" placeholder="eduroam.org">
+        </div>
+        <div class="col-md-3">
+          <label>Domains</label>
+          <input class="form-control form-control-sm param-input" name="rogue-pp-domains"
+            [ngModelOptions]="{standalone: true}" [ngModel]="cfg['wifi.rogue.passpoint.domains']"
+            (ngModelChange)="updateField('wifi.rogue.passpoint.domains', $event)">
+        </div>
+        <div class="col-md-3">
+          <label>MCC + MNC</label>
+          <input class="form-control form-control-sm param-input" name="rogue-pp-mccmnc"
+            [ngModelOptions]="{standalone: true}" [ngModel]="cfg['wifi.rogue.passpoint.mccmnc']"
+            (ngModelChange)="updateField('wifi.rogue.passpoint.mccmnc', $event)" placeholder="e.g. 00101">
+        </div>
+      </div>
+    </div>
+
+    <div class="rogue-section">
+      <h5><i class="fas fa-bullseye"></i> Attraction &amp; Impersonation</h5>
+      <div class="row">
+        <div class="col-md-12 rogue-checks">
+          <div class="form-check form-check-inline">
+            <input class="form-check-input" type="checkbox" id="rogue-karma"
+              [checked]="isTrue(cfg['wifi.rogue.karma'])"
+              (change)="setBoolFromEvent('wifi.rogue.karma', $event)">
+            <label class="form-check-label" for="rogue-karma">KARMA probes</label>
+          </div>
+          <div class="form-check form-check-inline">
+            <input class="form-check-input" type="checkbox" id="rogue-loud"
+              [checked]="isTrue(cfg['wifi.rogue.loud'])"
+              (change)="setBoolFromEvent('wifi.rogue.loud', $event)">
+            <label class="form-check-label" for="rogue-loud">Loud mode</label>
+          </div>
+          <div class="form-check form-check-inline">
+            <input class="form-check-input" type="checkbox" id="rogue-hidden"
+              [checked]="isTrue(cfg['wifi.rogue.hidden'])"
+              (change)="setBoolFromEvent('wifi.rogue.hidden', $event)">
+            <label class="form-check-label" for="rogue-hidden">Hidden SSID probe bait</label>
+          </div>
+          <div class="form-check form-check-inline">
+            <input class="form-check-input" type="checkbox" id="rogue-modern-phy"
+              [checked]="isTrue(cfg['wifi.rogue.modern_phy'])"
+              (change)="setBoolFromEvent('wifi.rogue.modern_phy', $event)">
+            <label class="form-check-label" for="rogue-modern-phy">Clone modern PHY capabilities</label>
+          </div>
+          <div class="form-check form-check-inline">
+            <input class="form-check-input" type="checkbox" id="rogue-essid-strip"
+              [checked]="isTrue(cfg['wifi.rogue.essid_strip'])"
+              (change)="setBoolFromEvent('wifi.rogue.essid_strip', $event)">
+            <label class="form-check-label" for="rogue-essid-strip">ESSID strip (carriage return)</label>
+          </div>
+        </div>
+      </div>
+      <div class="row mt-2">
+        <div class="col-md-6">
+          <label>Impersonation pool (comma separated SSIDs)</label>
+          <input class="form-control form-control-sm param-input" name="rogue-pool"
+            [ngModelOptions]="{standalone: true}" [ngModel]="cfg['wifi.rogue.pool']"
+            (ngModelChange)="updateField('wifi.rogue.pool', $event)">
+        </div>
+        <div class="col-md-6">
+          <label>Pool credentials (ssid:password, comma separated)</label>
+          <input class="form-control form-control-sm param-input" name="rogue-pool-creds"
+            [ngModelOptions]="{standalone: true}" [ngModel]="cfg['wifi.rogue.pool.creds']"
+            (ngModelChange)="updateField('wifi.rogue.pool.creds', $event)">
+        </div>
+      </div>
+      <div class="row mt-2">
+        <div class="col-md-5">
+          <label>Filter SSIDs (comma separated)</label>
+          <input class="form-control form-control-sm param-input" name="rogue-filter-ssid"
+            [ngModelOptions]="{standalone: true}" [ngModel]="cfg['wifi.rogue.filter.ssid']"
+            (ngModelChange)="updateField('wifi.rogue.filter.ssid', $event)">
+        </div>
+        <div class="col-md-2">
+          <label>SSID filter mode</label>
+          <select class="form-control form-control-sm param-input" name="rogue-filter-ssid-mode"
+            [ngModelOptions]="{standalone: true}" [ngModel]="cfg['wifi.rogue.filter.ssid.mode']"
+            (ngModelChange)="updateField('wifi.rogue.filter.ssid.mode', $event)">
+            <option value="allow">allow</option>
+            <option value="deny">deny</option>
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label>Filter client MACs</label>
+          <input class="form-control form-control-sm param-input" name="rogue-filter-mac"
+            [ngModelOptions]="{standalone: true}" [ngModel]="cfg['wifi.rogue.filter.mac']"
+            (ngModelChange)="updateField('wifi.rogue.filter.mac', $event)">
+        </div>
+        <div class="col-md-2">
+          <label>MAC filter mode</label>
+          <select class="form-control form-control-sm param-input" name="rogue-filter-mac-mode"
+            [ngModelOptions]="{standalone: true}" [ngModel]="cfg['wifi.rogue.filter.mac.mode']"
+            (ngModelChange)="updateField('wifi.rogue.filter.mac.mode', $event)">
+            <option value="allow">allow</option>
+            <option value="deny">deny</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="rogue-section">
+      <h5><i class="fas fa-network-wired"></i> Network / DHCP / Captive Portal</h5>
+      <div class="row">
+        <div class="col-md-12 rogue-checks">
+          <div class="form-check form-check-inline">
+            <input class="form-check-input" type="checkbox" id="rogue-dhcp"
+              [checked]="isTrue(cfg['wifi.rogue.dhcp'])"
+              (change)="setBoolFromEvent('wifi.rogue.dhcp', $event)">
+            <label class="form-check-label" for="rogue-dhcp">Built-in DHCP server</label>
+          </div>
+          <div class="form-check form-check-inline">
+            <input class="form-check-input" type="checkbox" id="rogue-forward"
+              [checked]="isTrue(cfg['wifi.rogue.forward'])"
+              (change)="setBoolFromEvent('wifi.rogue.forward', $event)">
+            <label class="form-check-label" for="rogue-forward">Forward / NAT clients to the Internet</label>
+          </div>
+          <div class="form-check form-check-inline">
+            <input class="form-check-input" type="checkbox" id="rogue-route-overlap"
+              [checked]="isTrue(cfg['wifi.rogue.route_overlap'])"
+              (change)="setBoolFromEvent('wifi.rogue.route_overlap', $event)">
+            <label class="form-check-label" for="rogue-route-overlap">Route overlap trick (0.0.0.0/1 + 128.0.0.0/1)</label>
+          </div>
+          <div class="form-check form-check-inline">
+            <input class="form-check-input" type="checkbox" id="rogue-forward-mcast"
+              [checked]="isTrue(cfg['wifi.rogue.forward_mcast'])"
+              (change)="setBoolFromEvent('wifi.rogue.forward_mcast', $event)">
+            <label class="form-check-label" for="rogue-forward-mcast">Forward host broadcast/multicast</label>
+          </div>
+        </div>
+      </div>
+      <div class="row mt-2">
+        <div class="col-md-3">
+          <label>DHCP subnet</label>
+          <input class="form-control form-control-sm param-input" name="rogue-subnet"
+            [ngModelOptions]="{standalone: true}" [ngModel]="cfg['wifi.rogue.subnet']"
+            (ngModelChange)="updateField('wifi.rogue.subnet', $event)">
+        </div>
+        <div class="col-md-3">
+          <label>Upstream interface</label>
+          <input list="rogue-upstream-list" class="form-control form-control-sm param-input" name="rogue-upstream"
+            [ngModelOptions]="{standalone: true}" [ngModel]="cfg['wifi.rogue.upstream']"
+            (ngModelChange)="updateField('wifi.rogue.upstream', $event)" placeholder="any routed interface">
+          <datalist id="rogue-upstream-list">
+            <option *ngFor="let name of ifaceNames" [value]="name"></option>
+          </datalist>
+        </div>
+        <div class="col-md-3">
+          <label>Extra DHCP routes (CIDRs, comma separated)</label>
+          <input class="form-control form-control-sm param-input" name="rogue-dhcp-routes"
+            [ngModelOptions]="{standalone: true}" [ngModel]="cfg['wifi.rogue.dhcp.routes']"
+            (ngModelChange)="updateField('wifi.rogue.dhcp.routes', $event)">
+        </div>
+        <div class="col-md-3">
+          <label>Captive portal directory</label>
+          <input class="form-control form-control-sm param-input" name="rogue-captive-portal"
+            [ngModelOptions]="{standalone: true}" [ngModel]="cfg['wifi.rogue.captive_portal']"
+            (ngModelChange)="updateField('wifi.rogue.captive_portal', $event)" placeholder="empty = disabled">
+          <small class="form-text text-muted">Requires DHCP; must be an existing directory on the bettercap host.</small>
+        </div>
+      </div>
+    </div>
+
+    <div class="rogue-section">
+      <h5><i class="fas fa-crosshairs"></i> Capture &amp; Steering</h5>
+      <div class="row">
+        <div class="col-md-12 rogue-checks">
+          <div class="form-check form-check-inline">
+            <input class="form-check-input" type="checkbox" id="rogue-soft-deauth"
+              [checked]="isTrue(cfg['wifi.rogue.soft_deauth'])"
+              (change)="setBoolFromEvent('wifi.rogue.soft_deauth', $event)">
+            <label class="form-check-label" for="rogue-soft-deauth">Soft deauth after M2 capture</label>
+          </div>
+          <div class="form-check form-check-inline">
+            <input class="form-check-input" type="checkbox" id="rogue-autosteer"
+              [checked]="isTrue(cfg['wifi.rogue.autosteer'])"
+              (change)="setBoolFromEvent('wifi.rogue.autosteer', $event)">
+            <label class="form-check-label" for="rogue-autosteer">Autosteer clients from real APs</label>
+          </div>
+        </div>
+      </div>
+      <div class="row mt-2">
+        <div class="col-md-3">
+          <label>Handshake output file</label>
+          <input class="form-control form-control-sm param-input" name="rogue-handshakes-file"
+            [ngModelOptions]="{standalone: true}" [ngModel]="cfg['wifi.handshakes.file']"
+            (ngModelChange)="updateField('wifi.handshakes.file', $event)">
+        </div>
+        <div class="col-md-2">
+          <label>Deauth reason</label>
+          <input type="number" class="form-control form-control-sm param-input" name="rogue-deauth-reason"
+            [ngModelOptions]="{standalone: true}" [ngModel]="cfg['wifi.rogue.deauth.reason']"
+            (ngModelChange)="updateField('wifi.rogue.deauth.reason', $event)">
+        </div>
+        <div class="col-md-2">
+          <label>Ack shadow mode</label>
+          <select class="form-control form-control-sm param-input" name="rogue-ack-shadow"
+            [ngModelOptions]="{standalone: true}" [ngModel]="cfg['wifi.rogue.ack_shadow']"
+            (ngModelChange)="updateField('wifi.rogue.ack_shadow', $event)">
+            <option value="ibss">ibss</option>
+            <option value="ap">ap</option>
+            <option value="none">none</option>
+          </select>
+        </div>
+        <div class="col-md-2">
+          <label>Shadow SSID</label>
+          <input class="form-control form-control-sm param-input" name="rogue-shadow-ssid"
+            [ngModelOptions]="{standalone: true}" [ngModel]="cfg['wifi.rogue.shadow_ssid']"
+            (ngModelChange)="updateField('wifi.rogue.shadow_ssid', $event)">
+        </div>
+      </div>
+    </div>
+
+    <div class="rogue-preflight">
+      <h5><i class="fas fa-clipboard-check"></i> Preflight</h5>
+      <div class="form-check mb-2">
+        <input class="form-check-input" type="checkbox" id="rogue-stop-competing"
+          [checked]="stopCompeting" (change)="setStopCompetingFromEvent($event)">
+        <label class="form-check-label" for="rogue-stop-competing">
+          Stop wifi.recon / wifi.bruteforce automatically before starting
+        </label>
+      </div>
+      <div *ngFor="let c of checks" class="preflight-row" [ngClass]="'preflight-' + c.level">
+        <i class="fas" [ngClass]="{'fa-check-circle': c.ok && c.level == 'ok', 'fa-exclamation-triangle': c.level == 'warn', 'fa-times-circle': !c.ok}"></i>
+        <span class="preflight-label">{{ c.label }}</span>
+        <span class="preflight-detail" *ngIf="c.detail">— {{ c.detail }}</span>
+      </div>
+    </div>
+
+    <div *ngIf="validationErrors.length > 0" class="alert alert-danger rogue-validation">
+      <strong><i class="fas fa-times-circle"></i> Validation errors</strong>
+      <ul class="mb-0 mt-1">
+        <li *ngFor="let e of validationErrors">{{ e }}</li>
+      </ul>
+    </div>
+
+    <div *ngIf="showPreview" class="rogue-preview">
+      <div class="d-flex justify-content-between align-items-center mb-1">
+        <strong><i class="fas fa-code"></i> Command preview</strong>
+        <button type="button" class="btn btn-sm btn-outline-secondary" (click)="copy(commandPreview, 'command preview')">
+          <i class="fas fa-copy"></i> Copy
+        </button>
+      </div>
+      <pre>{{ commandPreview }}</pre>
+    </div>
+
+    <div class="rogue-actions">
+      <button type="button" class="btn btn-sm btn-danger" (click)="start(snapshot.running)"
+        [disabled]="!snapshot.supported || starting || validationErrors.length > 0">
+        <i class="fas" [ngClass]="starting ? 'fa-spinner fa-spin' : 'fa-broadcast-tower'"></i>
+        {{ starting ? 'Applying...' : (snapshot.running ? 'Apply & Restart' : 'Start Rogue AP') }}
+      </button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" (click)="reloadFromEnv()" [disabled]="starting">
+        <i class="fas fa-undo"></i> Reload current parameters
+      </button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" (click)="showPreview = !showPreview">
+        <i class="fas fa-code"></i> {{ showPreview ? 'Hide' : 'Show' }} command preview
+      </button>
+      <button *ngIf="snapshot.running" type="button" class="btn btn-sm btn-outline-light" (click)="closeConfig()"
+        [disabled]="starting">
+        <i class="fas fa-times"></i> Close configuration
+      </button>
+    </div>
+  </ng-template>
+
+  <!-- FINDINGS TEMPLATE -->
+  <ng-template #findingsBlock>
+    <div *ngIf="!hasFindings()" class="rogue-empty-findings">
+      <i class="fas fa-inbox"></i> No findings captured yet.
+    </div>
+
+    <div class="rogue-finding-card" *ngIf="snapshot.findings.credentials.length > 0">
+      <h5><i class="fas fa-user-secret"></i> Enterprise credentials <span class="badge badge-danger">{{ snapshot.findings.credentials.length }}</span></h5>
+      <div class="table-responsive">
+        <table class="table table-sm table-dark rogue-table">
+          <thead>
+            <tr>
+              <th>Client</th>
+              <th>SSID</th>
+              <th>Username</th>
+              <th>Password</th>
+              <th>Hash</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let c of snapshot.findings.credentials; let i = index">
+              <td class="nowrap mono">{{ c.client }}</td>
+              <td>{{ c.ssid || '-' }}</td>
+              <td class="nowrap">
+                <span>{{ c.username || '-' }}</span>
+                <button *ngIf="c.username" type="button" class="btn btn-sm btn-link rogue-secret-btn" (click)="copy(c.username, 'username')" ngbTooltip="Copy username">
+                  <i class="fas fa-copy"></i>
+                </button>
+              </td>
+              <td class="nowrap">
+                <span class="mono">{{ secretDisplay(c.password, secretKey('cred', i, 'password')) }}</span>
+                <button *ngIf="c.password" type="button" class="btn btn-sm btn-link rogue-secret-btn" (click)="toggleReveal(secretKey('cred', i, 'password'))" ngbTooltip="Show/hide password">
+                  <i class="fas" [ngClass]="isRevealed(secretKey('cred', i, 'password')) ? 'fa-eye-slash' : 'fa-eye'"></i>
+                </button>
+                <button *ngIf="c.password" type="button" class="btn btn-sm btn-link rogue-secret-btn" (click)="copy(c.password, 'password')" ngbTooltip="Copy password">
+                  <i class="fas fa-copy"></i>
+                </button>
+              </td>
+              <td class="nowrap">
+                <span class="mono">{{ secretDisplay(c.hash, secretKey('cred', i, 'hash')) }}</span>
+                <button *ngIf="c.hash" type="button" class="btn btn-sm btn-link rogue-secret-btn" (click)="toggleReveal(secretKey('cred', i, 'hash'))" ngbTooltip="Show/hide hash">
+                  <i class="fas" [ngClass]="isRevealed(secretKey('cred', i, 'hash')) ? 'fa-eye-slash' : 'fa-eye'"></i>
+                </button>
+                <button *ngIf="c.hash" type="button" class="btn btn-sm btn-link rogue-secret-btn" (click)="copy(c.hash, 'hash')" ngbTooltip="Copy hash">
+                  <i class="fas fa-copy"></i>
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="rogue-finding-card" *ngIf="snapshot.findings.identities.length > 0">
+      <h5><i class="fas fa-id-badge"></i> EAP identities <span class="badge badge-warning">{{ snapshot.findings.identities.length }}</span></h5>
+      <div class="table-responsive">
+        <table class="table table-sm table-dark rogue-table">
+          <thead>
+            <tr>
+              <th>Client</th>
+              <th>SSID</th>
+              <th>Identity</th>
+              <th>Kind</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let id of snapshot.findings.identities">
+              <td class="nowrap mono">{{ id.client }}</td>
+              <td>{{ id.ssid || '-' }}</td>
+              <td>{{ id.identity || '-' }}</td>
+              <td>
+                <span *ngIf="id.inner" class="badge badge-info">inner</span>
+                <span *ngIf="!id.inner" class="badge badge-secondary">outer</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="rogue-finding-card" *ngIf="snapshot.findings.wpa3.length > 0">
+      <h5><i class="fas fa-lock-open"></i> WPA3 SAE passwords recovered <span class="badge badge-danger">{{ snapshot.findings.wpa3.length }}</span></h5>
+      <div class="table-responsive">
+        <table class="table table-sm table-dark rogue-table">
+          <thead>
+            <tr>
+              <th>Client</th>
+              <th>Password</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let w of snapshot.findings.wpa3; let i = index">
+              <td class="nowrap mono">{{ w.client }}</td>
+              <td class="nowrap">
+                <span class="mono">{{ secretDisplay(w.password, secretKey('wpa3', i, 'password')) }}</span>
+                <button type="button" class="btn btn-sm btn-link rogue-secret-btn" (click)="toggleReveal(secretKey('wpa3', i, 'password'))" ngbTooltip="Show/hide password">
+                  <i class="fas" [ngClass]="isRevealed(secretKey('wpa3', i, 'password')) ? 'fa-eye-slash' : 'fa-eye'"></i>
+                </button>
+                <button type="button" class="btn btn-sm btn-link rogue-secret-btn" (click)="copy(w.password, 'password')" ngbTooltip="Copy password">
+                  <i class="fas fa-copy"></i>
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="rogue-finding-card" *ngIf="snapshot.findings.bypasses.length > 0">
+      <h5><i class="fas fa-shield-alt"></i> PEAP TLV bypasses <span class="badge badge-danger">{{ snapshot.findings.bypasses.length }}</span></h5>
+      <div class="table-responsive">
+        <table class="table table-sm table-dark rogue-table">
+          <thead><tr><th>Client</th><th>SSID</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let b of snapshot.findings.bypasses">
+              <td class="nowrap mono">{{ b.client }}</td>
+              <td>{{ b.ssid || '-' }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="rogue-finding-card" *ngIf="snapshot.findings.passpoint.length > 0">
+      <h5><i class="fas fa-globe"></i> Passpoint / ANQP queries <span class="badge badge-warning">{{ snapshot.findings.passpoint.length }}</span></h5>
+      <div class="table-responsive">
+        <table class="table table-sm table-dark rogue-table">
+          <thead><tr><th>Client (global MAC)</th><th>ANQP info IDs</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let p of snapshot.findings.passpoint">
+              <td class="nowrap mono">{{ p.client }}</td>
+              <td>{{ joinIds(p.info_ids) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="rogue-finding-card" *ngIf="snapshot.findings.handshakes.length > 0">
+      <h5><i class="fas fa-handshake"></i> WPA2 handshakes <span class="badge badge-danger">{{ snapshot.findings.handshakes.length }}</span></h5>
+      <div class="table-responsive">
+        <table class="table table-sm table-dark rogue-table">
+          <thead>
+            <tr>
+              <th>Station</th>
+              <th>AP</th>
+              <th>File</th>
+              <th>Type</th>
+              <th width="1%">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let h of snapshot.findings.handshakes">
+              <td class="nowrap mono">{{ h.station }}</td>
+              <td class="nowrap mono">{{ h.ap }}</td>
+              <td class="mono small">{{ h.file || '-' }}</td>
+              <td>
+                <span *ngIf="h.full" class="badge badge-danger">full</span>
+                <span *ngIf="!h.full && h.half" class="badge badge-warning">half</span>
+              </td>
+              <td class="nowrap">
+                <button *ngIf="h.file" type="button" class="btn btn-sm btn-outline-secondary btn-action" (click)="copy(h.file, 'handshake path')" ngbTooltip="Copy path">
+                  <i class="fas fa-copy"></i>
+                </button>
+                <button *ngIf="h.file" type="button" class="btn btn-sm btn-outline-info btn-action" (click)="downloadHandshake(h.file)" ngbTooltip="Download capture">
+                  <i class="fas fa-download"></i>
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="rogue-finding-card" *ngIf="snapshot.findings.leases.length > 0">
+      <h5><i class="fas fa-ip"></i> DHCP leases <span class="badge badge-secondary">{{ snapshot.findings.leases.length }}</span></h5>
+      <div class="table-responsive">
+        <table class="table table-sm table-dark rogue-table">
+          <thead><tr><th>Client</th><th>IP</th><th>AP</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let l of snapshot.findings.leases">
+              <td class="nowrap mono">{{ l.client }}</td>
+              <td class="nowrap">{{ l.ip }}</td>
+              <td class="nowrap mono">{{ l.ap || '-' }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </ng-template>
+
+</div>

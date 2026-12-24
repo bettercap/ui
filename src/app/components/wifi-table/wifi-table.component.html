@@ -1,4 +1,17 @@
-<div class="table-responsive">
+<div class="wifi-view-tabs mb-2">
+  <button type="button" class="btn btn-sm" [ngClass]="view == 'recon' ? 'btn-dark' : 'btn-outline-secondary'"
+    (click)="view = 'recon'">
+    <i class="fas fa-wifi"></i> Recon
+  </button>
+  <button type="button" class="btn btn-sm ml-1" [ngClass]="view == 'rogue' ? 'btn-dark' : 'btn-outline-secondary'"
+    (click)="view = 'rogue'">
+    <i class="fas fa-broadcast-tower"></i> Rogue AP
+    <span *ngIf="rogue && rogue.running" class="badge badge-success ml-1">running</span>
+    <span *ngIf="rogue && rogue.running && rogueClients > 0" class="badge badge-danger ml-1">{{ rogueClients }} clients</span>
+  </button>
+</div>
+
+<div *ngIf="view == 'recon'" class="table-responsive">
   <table class="table table-dark table-sm">
     <thead>
       <tr>
@@ -202,6 +215,8 @@
     </tbody>
   </table>
 </div>
+
+<ui-rogue-ap [style.display]="view == 'rogue' ? 'block' : 'none'"></ui-rogue-ap>
 
 <div id="inputModal" class="modal fade" tabindex="-1" role="dialog" aria-labelledby="inputModalTitle">
   <div class="modal-dialog" role="document">
